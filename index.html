@@ -52,7 +52,8 @@
 #wonRate{font-size:12px}#wonQuotes small{display:block;font-size:11px;color:var(--muted);margin-top:2px}#wonQuotes .ticker-btn{color:var(--ink);text-decoration:none}
 #wonQuotes .ticker-btn:hover{text-decoration:underline}
 @media(max-width:720px){#fxBar{padding:10px 12px}.fxLine{gap:3px 10px}#fxInfo{width:100%}#wonQuotes .panelhead{gap:8px}}
- .deskbar{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:0 0 16px;font-size:13px;flex-wrap:wrap}.deskbar button,.heading button{padding:7px 13px}.panelhead{flex-wrap:wrap;gap:8px}.panelhead a,.filing a,.source a,.panelbody a,.tablewrap a{color:var(--accent)}.filing{padding:10px 0;border-bottom:1px solid var(--line)}.filing small{display:block;color:var(--muted)}.econ{display:block;width:100%;min-width:600px;height:545px;border:0;background:white;color-scheme:light}#page .calpage iframe.econ{height:max(540px,75vh)}.heading{flex-wrap:wrap}.etfquote{min-width:230px;height:128px}.etfquote iframe{display:block}.etfTable{table-layout:fixed;min-width:800px}.etfTable td,.etfTable th{text-align:left!important}.ticker-btn small{display:block}.deskbar button:disabled{opacity:.55}.embed{min-height:100px}.panel .source{line-height:1.75}#deskCards .price{font-size:clamp(16px,2vw,23px)}@media(max-width:720px){.layout>*{min-width:0}.econ{height:460px}.panelhead h2{font-size:15px}}
+ .deskbar{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:0 0 16px;font-size:13px;flex-wrap:wrap}.deskbar button,.heading button{padding:7px 13px}.panelhead{flex-wrap:wrap;gap:8px}.panelhead a,.filing a,.source a,.panelbody a,.tablewrap a{color:var(--accent)}.filing{padding:10px 0;border-bottom:1px solid var(--line)}.filing small{display:block;color:var(--muted)}.econ{display:block;width:100%;min-width:600px;height:358px;border:0;background:white;color-scheme:light}#page .calpage iframe.econ{height:clamp(325px,42vh,460px)}.heading{flex-wrap:wrap}.etfquote{min-width:230px;height:128px}.etfquote iframe{display:block}.etfTable{table-layout:fixed;min-width:800px}.etfTable td,.etfTable th{text-align:left!important}.ticker-btn small{display:block}.deskbar button:disabled{opacity:.55}.embed{min-height:100px}.panel .source{line-height:1.75}#deskCards .price{font-size:clamp(16px,2vw,23px)}@media(max-width:720px){.layout>*{min-width:0}.econ{height:340px}.panelhead h2{font-size:15px}}
+.earnHint,#earningsRows{padding:12px 18px}.earnHint{font-size:13px;color:var(--muted);line-height:1.65;padding-bottom:0}.earntabs{display:flex;gap:5px}.earntabs button{padding:5px 10px}.earntabs [aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--soft)}.earnDay,.issuer{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:12px;border-bottom:1px solid var(--line);font-size:13px}.earnDay strong{min-width:90px}.earnDay span{color:var(--muted)}.earnDay small,.issuer small{margin-left:auto;color:var(--muted)}summary.earnDay{cursor:pointer}summary.earnDay span,.issuer b,.earnNow strong,#earningsRows a{color:var(--accent)}summary.earnDay span:after{content:' ▸'}details[open] summary.earnDay span:after{content:' ▾'}.earnNow{background:var(--soft);border-radius:6px}.issuer{padding-left:26px}.issuer b{min-width:76px}.issuer span{flex:1;min-width:100px}.issuer small{font-size:12px}@media(max-width:650px){#earningsRows{padding:10px}.earnDay,.issuer{padding:10px 4px;gap:5px 8px}.earnDay small{width:100%}.issuer b{min-width:50px}.issuer span{overflow-wrap:anywhere}}
 </style>
 </head>
 <body>
@@ -137,13 +138,48 @@ const tvOverview=[['FOREXCOM:SPXUSD','S&P 500 · CFD'],['FOREXCOM:NSXUSD','나�
 const ext=(href,label)=>`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
 const tvURL=s=>'https://www.tradingview.com/chart/?symbol='+encodeURIComponent(s);
 const heading=(title,sub)=>`<div class="heading"><div><h1>${title}</h1><p>${sub}</p></div><button class="inlinebtn" onclick="render()">↻ 새로고침</button></div>`;
-const calendarURL='https://sslecal2.investing.com/?columns=exc_flags,exc_currency,exc_importance,exc_actual,exc_forecast,exc_previous&features=datepicker,timezone&countries=110,43,17,42,5,178,32,12,26,36,4,72,10,14,48,35,37,6,122,41,22,11,25,39&calType=week&timeZone=88&lang=18';
-function calendarPanel(){
- return panel('경제 일정 · 서울 시간',`<div class="tablewrap"><iframe class="econ" title="Investing.com 주간 경제 캘린더" src="${esc(calendarURL)}"></iframe></div>`,
-  page==='calendar'?'<button onclick="render()">↻ 다시 조회</button>':'<button onclick="go(\'calendar\')">크게 보기</button>',
-  '<div class="source">경제 캘린더 제공 '+ext('https://kr.investing.com/','Investing.com 한국어')+' · '+ext('https://kr.investing.com/economic-calendar/','원본 일정')+'</div>');
+let earnings={},earnWeek=0,earnFailed=false;
+const earningsURL='https://www.nasdaq.com/market-activity/earnings';
+function earningsPanel(){
+ return panel('미국 기업 실적 발표','<div class="earnHint">미국 동부 날짜 기준 · 장 마감 후 발표는 한국에서 다음 날입니다. 발표 일정은 변경될 수 있습니다.</div><div id="earningsRows">실적 일정을 조회하고 있습니다.</div>',
+ '<span class="earntabs"><button id="earn0" onclick="selectEarnings(0)">이번 주</button><button id="earn1" onclick="selectEarnings(1)">다음 주</button></span>',
+ '<div class="source">실적 발표 일정 출처 · '+ext(earningsURL,'Nasdaq Earnings Calendar')+'<br>미국 기업 분류 · '+ext('https://www.nasdaq.com/market-activity/stocks/screener','Nasdaq Stock Screener')+'의 국가가 미국으로 확인된 기업만 표시합니다.</div>')
 }
-function calendarPage(){return '<div class="calpage"><div class="heading"><div><h1>경제 일정</h1><p>이번 주 주요국 지표와 휴장일 · 날짜를 선택해 다른 주를 확인하세요.</p></div></div>'+calendarPanel()+'</div>'}
+function selectEarnings(i){earnWeek=i;paintEarnings()}
+function paintEarnings(){
+ const box=el('earningsRows');if(!box)return;
+ const kst=new Date(Date.now()+32400000),today=kst.toISOString().slice(0,10);
+ const from=kst.getTime()+(7*earnWeek-kst.getUTCDay())*86400000;
+ const days=Array.from({length:7},(_,i)=>new Date(from+i*86400000).toISOString().slice(0,10));
+ for(let i=0;i<2;i++)el('earn'+i)?.setAttribute('aria-pressed',String(i===earnWeek));
+ const version=JSON.stringify([today,earnFailed,days.map(d=>[d,earnings[d]?.stamp])]);
+ if(version===box.dataset.version)return;
+ const state=new Map(Array.from(box.querySelectorAll('details[data-day]'),x=>[x.dataset.day,x.open]));
+ box.dataset.version=version;
+ const times={'time-pre-market':'장 시작 전','time-after-hours':'장 마감 후','time-during-market':'장중'};
+ const label=d=>d.slice(5).replace('-','.');
+ box.innerHTML=(earnFailed?'<div class="earnHint">최신 조회 실패 · 이전 수신 자료가 있으면 수신 시각과 함께 표시됩니다.</div>':'')+
+ days.map((d,i)=>{
+   const info=earnings[d],ok=Array.isArray(info?.rows)&&Number.isFinite(info?.stamp);
+   const entries=ok?info.rows:[],title='<strong>'+label(d)+' ('+'일월화수목금토'[i]+')</strong>';
+   const date=ok?new Date(info.stamp+32400000).toISOString():'';
+   const update=ok?'<small>'+ (Date.now()-info.stamp>86400000?'갱신 지연 · ':'')+date.slice(5,10).replace('-','.')+' '+date.slice(11,16)+' 수신 KST</small>':'';
+   const cls='class="earnDay'+(today===d?' earnNow':'')+'"';
+   if(!entries.length)return '<div '+cls+'>'+title+'<span>'+(ok?'등록된 발표 없음':'조회 불가 · '+ext(earningsURL,'원문 보기'))+'</span>'+update+'</div>';
+   const rows=entries.map(x=>'<div class="issuer"><b>'+esc(x.symbol)+'</b><span>'+esc(x.name)+'</span><small>'+esc(times[x.when]||'시간 미정')+'</small></div>').join('');
+   const open=state.get(d)??(d===today||entries.length<=8||!days.some(a=>earnings[a]?.rows?.length&&a<d));
+   return '<details data-day="'+d+'"'+(open?' open':'')+'><summary '+cls+'>'+title+'<span>'+entries.length+'개사</span>'+update+'</summary>'+rows+'</details>'
+ }).join('')
+}
+
+
+const calendarURL='https://sslecal2.investing.com/?columns=exc_flags,exc_currency,exc_importance,exc_actual,exc_forecast,exc_previous&features=datepicker,timezone&countries=5,35&importance=3&calType=week&timeZone=88&lang=18';
+function calendarPanel(){
+ return panel('미국 · 일본 경제지표  ★★★',`<div class="tablewrap"><iframe class="econ" title="Investing.com 주간 경제 캘린더" src="${esc(calendarURL)}"></iframe></div>`,
+  page==='calendar'?'<button onclick="render()">↻ 다시 조회</button>':'<button onclick="go(\'calendar\')">크게 보기</button>',
+  '<div class="source">서울 시간 기준 · 경제 캘린더 제공 '+ext('https://kr.investing.com/','Investing.com 한국어')+' · '+ext('https://kr.investing.com/economic-calendar/','원본 일정')+'</div>')+earningsPanel();
+}
+function calendarPage(){return '<div class="calpage"><div class="heading"><div><h1>경제 일정</h1><p>미국·일본 중요도 3 지표와 미국 기업의 주간 실적 발표를 확인하세요.</p></div></div>'+calendarPanel()+'</div>'}
 function framePanel(title,kind,opts,height,url){
  return panel(title,`<div class="embed" data-kind="${kind}" data-config="${esc(JSON.stringify(opts))}" data-height="${height}"></div>`,ext(url,'TradingView'));
 }
@@ -254,7 +290,7 @@ function paintReports(){
  })
 }
 function syncDaily(){
- const next=document.hidden?null:(page==='live'&&stopped?null:el('maRows')||el('domestic')||el('fxBar')||document.querySelector('[data-filings]'));
+ const next=document.hidden?null:(page==='live'&&stopped?null:el('maRows')||el('domestic')||el('fxBar')||el('earningsRows')||document.querySelector('[data-filings]'));
  if(next===dailyNode)return;
  dailyNode=next;clearTimeout(dailyTick);dailyCtrl?.abort();dailyCtrl=null;dailyBusy=false;
  if(next)loadDaily()
@@ -267,6 +303,7 @@ async function loadDaily(){
   const requests=Array.from(document.querySelectorAll('[data-filings]'),box=>getReports(box,c.signal).catch(()=>{}));
   const data=await jsonData(branchData,c.signal);
   if(c!==dailyCtrl)return;
+  earnings=data.earnings||{};earnFailed=!data.earnings;
   let count=0;
   for(const a of assets){
    const x=data.closes?.[a.id];
@@ -279,11 +316,11 @@ async function loadDaily(){
     secondaryFx={rate:data.fx.rate,stamp:data.fx.stamp,source:'Yahoo Finance'};useSecondaryFx()
   }
   paintMa();paintReports();await Promise.allSettled(requests)
- }catch{if(c===dailyCtrl){dailyFailed=true;c.abort()}}
+ }catch{if(c===dailyCtrl){earnFailed=true;dailyFailed=true;c.abort()}}
  finally{
   clearTimeout(limit);
   if(c===dailyCtrl){
-   dailyBusy=false;paintReports();paintMa();if(marketMode())paintDesk();
+   dailyBusy=false;paintEarnings();paintReports();paintMa();if(marketMode())paintDesk();
    dailyTick=setTimeout(loadDaily,60000)
   }
  }
