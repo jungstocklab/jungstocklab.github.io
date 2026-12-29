@@ -102,7 +102,9 @@ const us=[
 ].map(a=>({id:a[0],name:a[1],price:a[2],change:a[3],sector:a[4],close:a[5],market:'US'}));
 const commodities=[['GOLD','금',3642.3,.03,'원자재'],['SILVER','은',42.70,.26,'원자재'],['CL','WTI 원유',80.87,.29,'원자재'],['BRENTOIL','브렌트유',88.12,.16,'원자재'],['COPPER','구리',5.52,.12,'원자재'],['NATGAS','천연가스',3.09,-.35,'원자재'],['PLATINUM','백금',1391,-.13,'원자재']].map(a=>({id:a[0],name:a[1],price:a[2],change:a[3],sector:a[4],market:'US'}));
 const coin=[['BTC','비트코인',48920,-3.08,34],['BNB','BNB',463.330,-2.17,34],['DOGE','도지코인',.04907,-3.92,33],['HYPE','하이퍼리퀴드',69.130,-1.34,22],['SUI','수이',.57347,-4.40,43],['LINK','체인링크',7.768,-3.33,19],['AVAX','아발란체',5.708,-5.75,36],['ADA','카르다노',.12653,-5.20,44],['TRX','트론',.28606,.09,31]].map(a=>({id:a[0],name:a[1],price:a[2],change:a[3],heat:a[4],sector:'암호화폐',market:'COIN'}));
-const assets=[...kr,...us,...commodities,...coin];
+const etfGroups=[['QQQ','NASDAQ:QQQ','AMEX:QLD','NASDAQ:TQQQ'],['SPYM','AMEX:SPYM','AMEX:SSO','AMEX:UPRO'],['DIA','AMEX:DIA','AMEX:DDM','AMEX:UDOW'],['SOXX','NASDAQ:SOXX',null,'AMEX:SOXL'],['SCHD','AMEX:SCHD',null,null]];
+const cashEtfs=etfGroups.map(g=>({id:g[0],name:g[0],market:'US',sector:'ETF',cashOnly:true}));
+const assets=[...kr,...us,...cashEtfs,...commodities,...coin];
 const money=(a,n)=>n==null?'—':a.market==='KR'?fmt(n,0)+'원':'$'+fmt(n,a.market==='COIN'?5:2);
 const themes=[['원자력 발전',2.68,36,'오르비텍',13.29],['AI 전력망',2.06,43,'LS에코에너지',29.80],['AI 반도체',-1.30,29,'ISC',-7.53],['조선',1.10,36,'대창솔루션',5.26],['양자 컴퓨터',-.89,30,'엑스게이트',-13.38],['K-뷰티',.84,45,'에이피알',4.59],['방산',.82,38,'레드캣',7.96],['우주·위성',-.78,42,'루미르',-5.86],['전기차·자율주행',-.28,42,'더블유씨피',-29.74],['로봇·휴머노이드',.02,29,'하이젠알앤엠',-7.48]];
 const sectors=[['전자·반도체',1.01,40,44],['금융',.64,41,34],['전기장비',-1.53,11,29],['의약품',-1.34,19,73],['자동차',2.62,29,19],['기계',-.63,20,43]];
@@ -125,7 +127,7 @@ const newsItems=(arr)=>'<div class="list">'+arr.map(n=>'<div class="item"><time>
 const filingsTable=(arr)=>table(['날짜','시장','기업','공시 종류','핵심 내용'],arr.map(a=>[a[0],a[1],'<b>'+a[2]+'</b>',a[3],esc(a[4])]));
 function quoteBoard(type){let common=[q('코스피200','800.63',-.48,'해외 참고가 · 18:59'),q('S&P 500','7,399.70',-.39,'해외 참고가 · 19:23'),q('나스닥100','27,869.00',-.41,'해외 참고가 · 19:23'),q('USD/KRW','1,333.2',-.04,'참고 환율 · 19:23')];return '<div class="quotes">'+(type==='us'?[...common.slice(1),q('금','$3,642.3',.03,'원자재 참고가'),q('WTI','$80.87',.29,'원자재 참고가'),q('미국 10년물','5.02%',null,'12/22 · 금리')]:type==='kr'?[common[0],common[3],q('EWY','$125.84',-.63,'해외 참고가'),q('KORU','$6.42',-2.15,'해외 참고가')]:common).join('')+'</div>'}
 const calendarBody=()=>'<div class="calendar">'+['21|월','22|화','23|수','24|목','25|금','26|토','27|일'].map(x=>{let [d,w]=x.split('|');return '<div class="day '+(d==='26'?'today':d==='25'?'closed':'')+'"><strong>'+d+'</strong>'+w+(d==='25'?'<br>휴장':'')+'</div>'}).join('')+'</div><div class="list"><div class="item"><time>12/22 22:35</time><div><b>페이첵스 실적</b><p>매출 $1.626B · 조정 EPS $1.30</p></div></div><div class="item"><time>12/23 22:30</time><div><b>미국 GDP / PCE</b><p>공개 일정 기준</p></div></div><div class="item"><time>12/31 · 1/1</time><div><b>연말연시 휴장</b><p>한국 12/31·1/1, 미국 1/1</p></div></div></div>';
-const navCards=(ids)=>'<div class="sections">'+ids.map(id=>{let m=menuItems.find(x=>x[0]===id);return '<button class="section-card" onclick="go(\''+id+'\')"><b>'+m[1]+'</b><small>보기 →</small></button>'}).join('')+'</div>';
+const navCards=(ids)=>'<div class="sections">'+ids.filter(id=>menuItems.some(x=>x[0]===id)).map(id=>{let m=menuItems.find(x=>x[0]===id);return '<button class="section-card" onclick="go(\''+id+'\')"><b>'+m[1]+'</b><small>보기 →</small></button>'}).join('')+'</div>';
 const contentBox=(title,desc,path)=>panel(title,body(empty('데이터 연결 필요',path,desc)));
 function home(){return heading('시장 종합 · 저장 자료','한국 · 미국 · 24시간 참고계약 | 시장 분석 작업 공간')+notice+quoteBoard()+ '<div class="layout"><div>'+panel('관심종목',toolbar(marketFilters)+stockTable(filtered(assets.filter(a=>watch.includes(a.id)))), '<button onclick="go(\'watch\')">관리</button>',source('/','한국 참고가 16:43 / 미국 참고가 19:23 · 종가 12/24'))+panel('한국 시장 24시간 보드',stockTable(kr.filter(a=>a.price!=null)), '<button onclick="go(\'kr\')">전체</button>',source('/kr','12/24 정규장 대비 · 12/26 16:43'))+panel('해외 주요종목 참고가',stockTable(us.filter(a=>['NVDA','MU','AMD','AAPL','MSFT','TSLA','AVGO','GOOGL'].includes(a.id)),false),'<button onclick="go(\'us\')">전체</button>',source('/us','12/26 19:23 · MU는 24시간 시장 페이지'))+'</div><div>'+panel('시장 흐름',body('<div class="alert"><b>국내장</b><p>12/24 코스피 +0.44% · 기관 순매수 약 1조 5,442억원.</p><b>글로벌</b><p>미국장 마감 이후 참고계약에서는 주요 반도체 종목이 대체로 약세입니다.</p></div>'),'',source('/kr','공개 시장 요약 및 시세를 재정리'))+panel('주요 이슈',newsItems(news.slice(0,4)),'<button onclick="go(\'news\')">더 보기</button>',source('/news','공개 뉴스 요지를 별도 문장으로 요약'))+panel('산업별 등락',body(heatGrid(themes.slice(0,6))),'<button onclick="go(\'industry\')">10개 산업</button>',source('/maps','한국 12/23 · 미국 12/24 기준'))+panel('경제 일정',body(calendarBody()),'<button onclick="go(\'calendar\')">일정</button>',source('/calendar','서울 시간 기준'))+'</div></div>'+panel('바로 가기',body(navCards(['filings','krmore','usmore','semi','crypto','league','bio','calc','all'])))}
 function marketKR(){let rank=kr.filter(a=>a.cap).sort((a,b)=>b.cap-a.cap);return heading('한국 시장','정규장 · 야간 참고계약 · 업종 · 종목 분석')+notice+quoteBoard('kr')+panel('24시간 참고가',toolbar([['전체','전체'],['반도체','반도체'],['전자','전자'],['자동차','자동차'],['ETF','ETF']])+stockTable(filtered(kr)), '',source('/kr','12/24 정규장 대비 · 12/26 16:43'))+'<div class="layout"><div>'+panel('국내 시가총액 상위 종목',table(['종목','시총(조원)','종가','당일 등락','PER','PBR','ROE'],rank.map(a=>[stockName(a),fmt(a.cap),money(a,a.close),chg(a.day),fmt(a.per),fmt(a.pbr),a.roe==null?'—':fmt(a.roe)+'%'])),'종가 기준',source('/kr','12월 24일 종가 및 TTM 지표'))+panel('최근 국내 공시',filingsTable(filings.filter(f=>f[1]==='한국')),'',source('/kr','DART 기반 공개 페이지, 일부'))+'</div><div>'+panel('시장 폭',body('<div style="display:flex;justify-content:space-between"><b class="up">상승 429</b><b>보합 58</b><b class="down">하락 643</b></div><div class="bar"><span style="width:37.96%;background:var(--up)"></span><span style="width:5.13%;background:#aaa"></span><span style="width:56.9%;background:var(--down)"></span></div><p class="meta">지원 1,130종목 · 12/24 마감</p>'+table(['변동 범위','종목 수'],[['+7% 이상',13],['+5~7%',13],['+3~5%',36],['0~3%',367],['보합',58],['-3~0%',570],['-5~-3%',48],['-7~-5%',9],['-7% 이하',16]])), '',source('/kr','12/24 종가'))+panel('업종 수익률',body(heatGrid(sectors.map(x=>[x[0],x[1],x[2]+x[3],x[2]+'↑ / '+x[3]+'↓']))),'',source('/kr','시총 가중 · 12/24 종가'))+contentBox('코스피200 옵션·수급','옵션·선물, 거래대금 및 투자자별 매매 데이터는 원본에서 확인할 수 있습니다.','/kr')+'</div></div>'+panel('세금과 계좌',body(navCards(['calc','krmore'])))}
@@ -149,10 +151,11 @@ const api='https://api.hyperliquid.xyz/info', intervalMs=60_000;
 const indexList=[{id:'KR200',name:'한국 200',market:'INDEX'},{id:'XYZ100',name:'미국 기술주 100',market:'INDEX'},{id:'SP500',name:'미국 대형주 500',market:'INDEX'}];
 const list=[...assets,...indexList], symbolMap={'005930':'SMSN','000660':'SKHX','005380':'HYUNDAI'};
 function instrument(a){
+ if(a.cashOnly)return null;
  if(a.market==='KR'&&!symbolMap[a.id])return null;
  return a.market==='COIN'?a.id:'xyz:'+(symbolMap[a.id]||a.id);
 }
-const sets={'주요 종목':['MU','000660','005930','NVDA','AMD','005380','069500','KR200','XYZ100','BTC'],'관심 종목':null,'한국':['005930','000660','069500','005380','035420','009150','042700','066570','KR200','EWY','KORU'],'미국':us.filter(a=>a.sector!=='계약'&&a.sector!=='ETF').map(a=>a.id),'지수·ETF':[...indexList.map(a=>a.id),'EWY','KORU'],'원자재':commodities.map(a=>a.id),'기타 계약':us.filter(a=>a.sector==='계약').map(a=>a.id),'코인':coin.map(a=>a.id)};
+const sets={'주요 종목':['MU','000660','005930','NVDA','AMD','005380','069500','KR200','XYZ100','BTC'],'관심 종목':null,'한국':['005930','000660','069500','005380','035420','009150','042700','066570','KR200','EWY','KORU'],'미국':[...us.filter(a=>a.sector!=='계약'&&a.sector!=='ETF').map(a=>a.id),...cashEtfs.map(a=>a.id)],'지수·ETF':[...indexList.map(a=>a.id),'EWY','KORU',...cashEtfs.map(a=>a.id)],'원자재':commodities.map(a=>a.id),'기타 계약':us.filter(a=>a.sector==='계약').map(a=>a.id),'코인':coin.map(a=>a.id)};
 let currentSet='주요 종목', stopped=false, nextTime=0, serial=0, round=0, busy=false, lastSuccess=0, queries=[],activeGroup='',cycle=0, timer=0;
 const dataMap=new Map(), el=id=>document.getElementById(id);
 const timeK=t=>t?new Date(t).toLocaleTimeString('en-GB',{timeZone:'Asia/Seoul',hour12:false}):'—';
@@ -174,6 +177,7 @@ function refLink(a){
  return '<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+esc(pretty(a))+' ↗</a>'
 }
 function tvSymbol(a){
+ if(a.cashOnly)return {name:etfGroups.find(g=>g[0]===a.id)[1],displayName:a.id};
  const sym=binSymbol(a);
  if(a.market==='KR')return sym?{name:'BINANCE:'+sym+'USDT.P',displayName:a.name+' · 선물 (USDT)'}:null;
  if(a.market==='INDEX')return a.id==='KR200'?null:{name:a.id==='SP500'?'FOREXCOM:SPXUSD':'FOREXCOM:NSXUSD',displayName:(a.id==='SP500'?'S&P 500':'나스닥 100')+' · CFD'};
@@ -221,8 +225,10 @@ function drawKR(){
   img.src='https://ssl.pstatic.net/imgfinance/chart/item/area/day/'+img.dataset.krcode+'.png?sidcode='+Math.floor(Date.now()/60000)
  })
 }
+function etfPanel(){return '<section class="panel"><div class="panelhead"><h2>미국 ETF · 롱 레버리지 현재가 (USD)</h2></div><div class="tablewrap"><table><thead><tr><th>기본 ETF</th><th>롱 2배</th><th>롱 3배</th></tr></thead><tbody>'+etfGroups.map(g=>'<tr>'+g.slice(1).map((sym,i)=>'<td>'+(sym?'<div class="etfquote" data-symbol="'+sym+'" style="min-width:140px;height:110px"><a href="https://www.tradingview.com/chart/?symbol='+encodeURIComponent(sym)+'" target="_blank" rel="noopener">'+sym.split(':')[1]+'</a></div>':'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><div class="source">TradingView 현물 시세 · 지연 가능 · SOXL은 SOXX와 추종 지수가 다를 수 있습니다. 레버리지는 일일 목표 배수입니다.</div></section>'}
+function mountEtfs(){document.querySelectorAll('.etfquote:not([data-mounted])').forEach(box=>{box.dataset.mounted='1';const f=document.createElement('iframe');f.title=box.dataset.symbol;f.style.cssText='width:100%;height:105px;border:0';const cfg={symbol:box.dataset.symbol,width:'100%',isTransparent:true,colorTheme:document.body.classList.contains('dark')?'dark':'light',locale:'kr'};f.srcdoc='<html><body style="margin:0"><div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div><script src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js" async>'+JSON.stringify(cfg)+'<\\/script></div></body></html>';box.replaceChildren(f)})}
 function globalView(){
- return `<section id="globalDesk"><div class="heading"><div><h1>글로벌 시장</h1><p>미국 주식 · 지수 · 원자재 · 환율 · 국채 금리</p></div><div class="date">한국 시간 기준</div></div>${tvPanel()}
+ return `<section id="globalDesk"><div class="heading"><div><h1>글로벌 시장</h1><p>미국 주식 · 지수 · 원자재 · 환율 · 국채 금리</p></div><div class="date">한국 시간 기준</div></div>${tvPanel()}${etfPanel()}
  <section class="panel"><div class="panelhead"><h2>미국 24시간 보드 · USDT 무기한선물</h2><div class="live-tools"><button id="pause" onclick="pauseUS()">${usPaused?'다시 시작':'일시정지'}</button><button id="renew" onclick="manualUS()">지금 조회</button></div></div>
  <div class="globalstatus"><b id="gStatus">조회 대기</b><span id="gLast"></span><span id="gNext"></span></div>
  <div class="live-track"><div id="gProgress"></div></div>
@@ -555,6 +561,7 @@ function live(){
  return `<section id="stream"><div class="heading"><div><h1>종목별 시세</h1><p>5일 · 20일 · 50일 · 100일 · 200일 단순이동평균 (가격 내림차순) · 볼린저밴드 하한선 (20, 2) · 1분 시세</p></div></div>
  <div class="filters" style="margin-bottom:14px">${Object.keys(sets).map(s=>`<button class="${currentSet===s?'active':''}" onclick="pickSet('${s}')">${s}</button>`).join('')}</div>
  ${fxPanel()}
+ ${currentSet==='미국'||currentSet==='지수·ETF'?etfPanel():''}
  ${maPanel()}
  ${wonPanel()}
  ${tvRows().length?tvPanel():''}
@@ -571,6 +578,7 @@ function pauseLive(){stopped=!stopped;stopCycle();activeGroup=JSON.stringify([cu
 function manualLive(){if(!busy){fxLast=0;if(stopped)pauseLive();else{poll();loadMa()}}}
 function stopCycle(){stopMa();serial++;clearTimeout(timer);queries.forEach(c=>c.abort());queries=[];busy=false;nextTime=0}
 function syncView(){
+ mountEtfs();
  syncUS();
  if(page==='us'||page==='live')mountTV();
  const active=page==='live'&&!document.hidden;
@@ -592,7 +600,7 @@ function stateFor(row,now){
 function paint(){paintDetail();
  if(!el('bookRows'))return;
  let now=Date.now(),good=0,issues=0,supported=0;
- const rows=liveRows();
+ const rows=liveRows().filter(a=>!a.cashOnly);
  el('bookRows').innerHTML=rows.map(a=>{
  const code=bookCode(a),row=dataMap.get(a.id)||{};
  let [state,color]=!code?['미지원','flat']:stopped?['정지','flat']:document.hidden?['대기','flat']:stateFor(row,now);
