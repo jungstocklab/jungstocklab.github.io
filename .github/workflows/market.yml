@@ -5,7 +5,8 @@ on:
     branches: [main]
     paths: ['.github/workflows/market.yml', 'index.html']
   schedule:
-    - cron: '17 6,7,8,20,21,22 * * 1-5'
+    - cron: '17,47 * * * 1-5'
+    - cron: '17 0,1 * * 6'
 permissions:
   contents: write
 concurrency: market-data
@@ -19,13 +20,15 @@ jobs:
           persist-credentials: false
       - name: Collect daily bars and public feeds
         run: |
+          git fetch origin market-data
           python3 - <<'PY'
           import json, math, urllib.request, time, datetime, zoneinfo, xml.etree.ElementTree as ET
           def read(url):
               req=urllib.request.Request(url,headers={'User-Agent':'JungStockLab/1.0 (+https://github.com/jungstocklab/jungstocklab.github.io)'})
               with urllib.request.urlopen(req,timeout=7) as r: return r.read(5000000)
           try:
-              old=json.loads(read('https://raw.githubusercontent.com/jungstocklab/jungstocklab.github.io/market-data/latest.json'))
+              import subprocess
+              old=json.loads(subprocess.check_output(['git','show','FETCH_HEAD:latest.json']))
           except Exception: old={}
           data={'closes':old.get('closes',{}),'feeds':old.get('feeds',{})}
           symbols="005930 000660 005380 035420 042700 009150 066570 402340 373220 207940 032830 028260 105560 069500 NVDA MU AMD AVGO AAPL MSFT AMZN GOOGL META TSLA COST PLTR COIN CRCL MSTR SNDK EWY KORU QQQ SPYM DIA SOXX SCHD".split()
@@ -46,6 +49,11 @@ jobs:
               if out and out[-1][0]>=data['closes'].get(sym,{}).get('day',''):
                   day,o,h,l,_=out[-1]
                   data['closes'][sym]=dict(day=day,o=o,h=h,l=l,cl=[x[4] for x in out[-201:]])
+          now=datetime.datetime.now(datetime.timezone.utc)
+          # Only re-fetch a region's daily history near its close, on initial sync or manual request.
+          import os
+          if old and os.environ.get('GITHUB_EVENT_NAME')=='schedule':
+              symbols=[s for s in symbols if s not in data['closes'] or now.hour in ((6,7,8) if s.isdigit() else (20,21,22))]
           for sym in symbols:
               try: getbars(sym)
               except Exception as e: print(sym,type(e).__name__)
@@ -57,8 +65,46 @@ jobs:
                   for e in (root.findall('.//item') or root.findall('{*}entry'))[:10]:
                       link=e.find('{*}link')
                       rows.append([e.findtext('{*}title'),link.get('href') or link.text,e.findtext('{*}updated') or e.findtext('{*}pubDate')])
-                  if rows: data['feeds'][key]={'rows':rows,'stamp':int(time.time()*1000)}
+                  if rows and rows!=data['feeds'].get(key,{}).get('rows'):
+                      data['feeds'][key]={'rows':rows,'stamp':int(time.time()*1000)}
               except Exception as e: print(key,type(e).__name__)
+          # Fall back to the latest issuer filings if the all-market RSS feed is unavailable.
+          def expired(key):
+              return time.time()*1000-data['feeds'].get(key,{}).get('stamp',0)>3600000
+          def record(key,rows):
+              if rows and rows!=data['feeds'].get(key,{}).get('rows'):
+                  data['feeds'][key]={'rows':rows,'stamp':int(time.time()*1000)}
+          if expired('us'):
+              rows=[]
+              for cik in ('1045810','723125','320193','789019','1318605','2488'):
+                  time.sleep(0.4)
+                  try:
+                      d=json.loads(read('https://data.sec.gov/submissions/CIK'+cik.zfill(10)+'.json'))
+                      r=d['filings']['recent']
+                      for i,acc in enumerate(r['accessionNumber'][:2]):
+                          rows.append([d['name']+' · '+r['form'][i],'https://www.sec.gov/Archives/edgar/data/'+cik+'/'+acc.replace('-','')+'/'+acc+'-index.html',r['acceptanceDateTime'][i]])
+                  except Exception as e: print(cik,type(e).__name__)
+              record('us',sorted(rows,key=lambda row:row[2],reverse=True)[:8])
+          if expired('kr'):
+              try:
+                  import re,html
+                  text=read('https://dart.fss.or.kr/dsac001/mainAll.do').decode('utf-8','replace')
+                  rows=[]
+                  for tr in re.findall(r'<tr\b[^>]*>(.*?)</tr>',text,re.S|re.I):
+                      idmatch=re.search(r'(?:rcpNo=|openReportViewer\(["\x27])(\d{14})',tr)
+                      if not idmatch: continue
+                      rcp=idmatch[1]
+                      cols=[' '.join(html.unescape(re.sub('<[^>]*>',' ',td)).split()) for td in re.findall('<td[^>]*>(.*?)</td>',tr,re.S|re.I)]
+                      if len(cols)>=3: rows.append([' · '.join(cols[1:3]),'https://dart.fss.or.kr/dsaf001/main.do?rcpNo='+rcp,rcp[:4]+'-'+rcp[4:6]+'-'+rcp[6:8]+'T'+cols[0]+':00+09:00'])
+                  record('kr',rows[:8])
+              except Exception as e: print('dart',type(e).__name__)
+          if 'fx' in old: data['fx']=old['fx']
+          try:
+              meta=json.loads(read('https://query1.finance.yahoo.com/v8/finance/chart/KRW%3DX?range=1d&interval=5m'))['chart']['result'][0]['meta']
+              r=meta['regularMarketPrice']
+              if meta['symbol']=='KRW=X' and 100<r<10000 and meta['regularMarketTime']*1000>=old.get('fx',{}).get('stamp',0):
+                  data['fx']=dict(rate=r,stamp=meta['regularMarketTime']*1000)
+          except Exception as e: print('USD/KRW',type(e).__name__)
           if not data['closes'] and not data['feeds']: raise SystemExit('No data')
           with open('latest.json','w') as f: json.dump(data,f,ensure_ascii=False,allow_nan=False,separators=(',',':'))
           PY
@@ -68,7 +114,7 @@ jobs:
         run: |
           set -eu
           gh auth setup-git
-          if git fetch origin market-data; then
+          if git rev-parse --verify FETCH_HEAD; then
             if git show FETCH_HEAD:latest.json | cmp -s latest.json -; then exit 0; fi
             parent="-p $(git rev-parse FETCH_HEAD)"
           else
@@ -79,5 +125,4 @@ jobs:
           blob=$(git hash-object -w latest.json)
           tree=$(printf '100644 blob %s\tlatest.json\n' "$blob" | git mktree)
           commit=$(git commit-tree "$tree" $parent -m "Update public market data")
-          gh auth setup-git
           git push origin "$commit":refs/heads/market-data
