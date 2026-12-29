@@ -1,0 +1,83 @@
+name: Refresh exchange closes and public filings
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/market.yml', 'index.html']
+  schedule:
+    - cron: '17 6,7,8,20,21,22 * * 1-5'
+permissions:
+  contents: write
+concurrency: market-data
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Collect daily bars and public feeds
+        run: |
+          python3 - <<'PY'
+          import json, math, urllib.request, time, datetime, zoneinfo, xml.etree.ElementTree as ET
+          def read(url):
+              req=urllib.request.Request(url,headers={'User-Agent':'JungStockLab/1.0 (+https://github.com/jungstocklab/jungstocklab.github.io)'})
+              with urllib.request.urlopen(req,timeout=7) as r: return r.read(5000000)
+          try:
+              old=json.loads(read('https://raw.githubusercontent.com/jungstocklab/jungstocklab.github.io/market-data/latest.json'))
+          except Exception: old={}
+          data={'closes':old.get('closes',{}),'feeds':old.get('feeds',{})}
+          symbols="005930 000660 005380 035420 042700 009150 066570 402340 373220 207940 032830 028260 105560 069500 NVDA MU AMD AVGO AAPL MSFT AMZN GOOGL META TSLA COST PLTR COIN CRCL MSTR SNDK EWY KORU QQQ SPYM DIA SOXX SCHD".split()
+          def getbars(sym):
+              zone=zoneinfo.ZoneInfo('Asia/Seoul' if sym.isdigit() else 'America/New_York')
+              key=sym+'.KS' if sym.isdigit() else sym
+              chart=json.loads(read('https://query1.finance.yahoo.com/v8/finance/chart/'+key+'?interval=1d&range=1y'))['chart']['result'][0]
+              assert chart['meta']['symbol']==key
+              bars=chart['indicators']['quote'][0]
+              end=chart['meta']['currentTradingPeriod']['regular']['end']
+              now=int(time.time())
+              out=[]
+              for i,t in enumerate(chart['timestamp']):
+                  d=datetime.datetime.fromtimestamp(t,zone).date()
+                  if d==datetime.datetime.fromtimestamp(end,zone).date() and now<end: continue
+                  row=[bars[k][i] for k in ('open','high','low','close')]
+                  if all(x and math.isfinite(x) and x>0 for x in row): out.append([str(d),*row])
+              if out and out[-1][0]>=data['closes'].get(sym,{}).get('day',''):
+                  day,o,h,l,_=out[-1]
+                  data['closes'][sym]=dict(day=day,o=o,h=h,l=l,cl=[x[4] for x in out[-201:]])
+          for sym in symbols:
+              try: getbars(sym)
+              except Exception as e: print(sym,type(e).__name__)
+              time.sleep(0.45)
+          for key,url in [('kr','https://dart.fss.or.kr/api/todayRSS.xml'),('us','https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&count=20&output=atom')]:
+              try:
+                  root=ET.fromstring(read(url))
+                  rows=[]
+                  for e in (root.findall('.//item') or root.findall('{*}entry'))[:10]:
+                      link=e.find('{*}link')
+                      rows.append([e.findtext('{*}title'),link.get('href') or link.text,e.findtext('{*}updated') or e.findtext('{*}pubDate')])
+                  if rows: data['feeds'][key]={'rows':rows,'stamp':int(time.time()*1000)}
+              except Exception as e: print(key,type(e).__name__)
+          if not data['closes'] and not data['feeds']: raise SystemExit('No data')
+          with open('latest.json','w') as f: json.dump(data,f,ensure_ascii=False,allow_nan=False,separators=(',',':'))
+          PY
+      - name: Update only the market-data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh auth setup-git
+          if git fetch origin market-data; then
+            if git show FETCH_HEAD:latest.json | cmp -s latest.json -; then exit 0; fi
+            parent="-p $(git rev-parse FETCH_HEAD)"
+          else
+            parent=""
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          blob=$(git hash-object -w latest.json)
+          tree=$(printf '100644 blob %s\tlatest.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" $parent -m "Update public market data")
+          gh auth setup-git
+          git push origin "$commit":refs/heads/market-data
