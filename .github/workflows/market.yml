@@ -1,4 +1,4 @@
-name: Refresh exchange closes and public filings
+name: Refresh closing prices, disclosures and US earnings
 on:
   workflow_dispatch:
   push:
@@ -7,13 +7,14 @@ on:
   schedule:
     - cron: '17,47 * * * 1-5'
     - cron: '17 0,1 * * 6'
+    - cron: '17 15 * * 0,6'
 permissions:
   contents: write
 concurrency: market-data
 jobs:
   daily:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,7 +26,7 @@ jobs:
           import json, math, urllib.request, time, datetime, zoneinfo, xml.etree.ElementTree as ET
           def read(url):
               req=urllib.request.Request(url,headers={'User-Agent':'JungStockLab/1.0 (+https://github.com/jungstocklab/jungstocklab.github.io)'})
-              with urllib.request.urlopen(req,timeout=7) as r: return r.read(5000000)
+              with urllib.request.urlopen(req,timeout=7) as r: return r.read(15000000)
           try:
               import subprocess
               old=json.loads(subprocess.check_output(['git','show','FETCH_HEAD:latest.json']))
@@ -130,8 +131,67 @@ jobs:
               if meta['symbol']=='KRW=X' and 100<r<10000 and meta['regularMarketTime']*1000>=old.get('fx',{}).get('stamp',0):
                   data['fx']=dict(rate=r,stamp=meta['regularMarketTime']*1000)
           except Exception as e: print('USD/KRW',type(e).__name__)
+          # Keep only verified US issuers. A failed request must never become an empty earnings day.
+          def rows_of(raw):
+              obj=raw.get('data')
+              if not isinstance(obj,dict): raise ValueError('No data')
+              info=obj.get('table') or obj
+              if 'rows' not in info: raise ValueError('No rows field')
+              return info.get('rows') or []
+          def nasdaq(path):
+              return rows_of(json.loads(read('https://api.nasdaq.com/api/'+path)))
+          def symbol(x):
+              return str(x.get('symbol') or '').strip().upper().replace('/','.')
+          def us_company(value):
+              return str(value or '').strip().upper() in ('UNITED STATES','UNITED STATES OF AMERICA','US','USA')
+          def update_earnings():
+              today=now.astimezone(zoneinfo.ZoneInfo('Asia/Seoul')).date()
+              sunday=today-datetime.timedelta(days=(today.weekday()+1)%7)
+              dates=[str(sunday+datetime.timedelta(days=i)) for i in range(14)]
+              previous=old.get('earnings',{})
+              data['earnings']={day:previous[day] for day in dates if day in previous}
+              stamp=int(time.time()*1000)
+              due=[day for day in dates if (stamp-previous.get(day,{}).get('stamp',0))> (45*60000 if abs((datetime.date.fromisoformat(day)-today).days)<=1 else 12*3600000)]
+              if not due: return
+              us=set()
+              try:
+                  allrows=nasdaq('screener/stocks?tableonly=true&limit=0&offset=0&download=true')
+                  us={symbol(x) for x in allrows if us_company(x.get('country'))}
+                  if len(us)<1000: us=set()
+              except Exception as e: print('Issuer country list',type(e).__name__)
+              for day in due:
+                  try:
+                      time.sleep(.6)
+                      raw=nasdaq('calendar/earnings?date='+day)
+                      items={}
+                      for x in raw:
+                          ticker=symbol(x)
+                          if not ticker or not x.get('name'): continue
+                          if not us_company(x.get('country')) and (x.get('country') or ticker not in us): continue
+                          if 'DEPOSITARY' in x['name'].upper() or ' ADR' in x['name'].upper(): continue
+                          items[ticker]=dict(symbol=ticker,name=x['name'],when=x.get('time') or '',eps=x.get('epsForecast') or '')
+                      if raw and not us and not items: raise ValueError('Issuer country unavailable')
+                      data['earnings'][day]=dict(stamp=stamp,rows=list(items.values()))
+                  except Exception as e: print('Nasdaq',day,type(e).__name__)
+          update_earnings()
+          # Last resort for US filings: latest published business day index.
+          if expired('us') and (not data['feeds'].get('us') or now.hour in (3,4,5)):
+              for delta in range(1,6):
+                  date=now.date()-datetime.timedelta(days=delta)
+                  if date.weekday()>4: continue
+                  try:
+                      index='https://www.sec.gov/Archives/edgar/daily-index/'+str(date.year)+'/QTR'+str((date.month-1)//3+1)+'/master.'+date.strftime('%Y%m%d')+'.idx'
+                      text=read(index).decode('latin-1')
+                      rows=[]
+                      for line in text.splitlines():
+                          parts=line.split('|')
+                          if len(parts)!=5 or parts[2] not in ('10-K','10-Q','8-K') or not parts[4].startswith('edgar/data/'): continue
+                          rows.append([parts[1]+' · '+parts[2]+' · '+parts[3],'https://www.sec.gov/Archives/'+parts[4].replace('.txt','-index.html'),None])
+                      if rows:
+                          record('us',rows[-8:]);break
+                  except Exception as e: print('SEC daily',date,type(e).__name__)
           print('Loaded',len(data['closes']),'closes, feeds:',list(data['feeds']))
-          if not data['closes'] and not data['feeds']: raise SystemExit('No data')
+          if not data['closes'] and not data['feeds'] and not data['earnings']: raise SystemExit('No data')
           with open('latest.json','w') as f: json.dump(data,f,ensure_ascii=False,allow_nan=False,separators=(',',':'))
           PY
       - name: Update only the market-data branch
