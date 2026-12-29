@@ -159,7 +159,9 @@ jobs:
                   us={symbol(x) for x in allrows if us_company(x.get('country'))}
                   if len(us)<1000: us=set()
               except Exception as e: print('Issuer country list',type(e).__name__)
+              unavailable=0
               for day in due:
+                  if unavailable>=2:break
                   try:
                       time.sleep(.6)
                       raw=nasdaq('calendar/earnings?date='+day)
@@ -172,8 +174,8 @@ jobs:
                           items[ticker]=dict(symbol=ticker,name=x['name'],when=x.get('time') or '',eps=x.get('epsForecast') or '')
                       if raw and not us and not items: raise ValueError('Issuer country unavailable')
                       data['earnings'][day]=dict(stamp=stamp,rows=list(items.values()))
-                  except Exception as e: print('Nasdaq',day,type(e).__name__)
-          update_earnings()
+                  except Exception as e: unavailable+=1;print('Nasdaq',day,type(e).__name__)
+          # Retrieve the verified earnings schedule after checking both sources.
           # Last resort for US filings: latest published business day index.
           if expired('us') and (not data['feeds'].get('us') or now.hour in (3,4,5)):
               for delta in range(1,6):
@@ -218,7 +220,7 @@ jobs:
           def profile_us(ticker):
               if not re.fullmatch('[A-Z0-9.-]{1,10}',ticker):return False
               page=read('https://stockanalysis.com/stocks/'+ticker.lower()+'/company/').decode('utf8','replace')
-              return bool(re.search(r'\bCountry\s*:?\s*United States\b',striphtml(page),re.I))
+              return bool(re.search(r'\b(?:Country\s*:?\s*|\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\s*,?\s*)United States\b',striphtml(page),re.I))
           def calendar_fallback():
               today=now.astimezone(zoneinfo.ZoneInfo('Asia/Seoul')).date()
               sunday=today-datetime.timedelta(days=(today.weekday()+1)%7)
@@ -238,8 +240,7 @@ jobs:
                       source='Yahoo Finance'
                       try: raw=yahoo_earnings(day)
                       except Exception:
-                          source='Nasdaq'
-                          raw=nasdaq('calendar/earnings?date='+day)
+                          raise
                       items={}
                       for x in raw:
                           key=symbol(x)
@@ -271,6 +272,39 @@ jobs:
                   data['economy']=dict(stamp=int(time.time()*1000),rows=filtered,source='Forex Factory')
               except Exception as e:print('Economic calendar',type(e).__name__)
           high_impact()
+          # TradingView scanner supplies both recent and upcoming report dates.
+          def tradingview_earnings():
+              today=now.astimezone(zoneinfo.ZoneInfo('Asia/Seoul')).date()
+              sunday=today-datetime.timedelta(days=(today.weekday()+1)%7)
+              start=int(datetime.datetime.combine(sunday,datetime.time(),tzinfo=datetime.timezone.utc).timestamp())
+              for column in ('earnings_release_next_date','earnings_release_date'):
+                  try:
+                      body={'columns':['name','description','country',column],'filter':[{'left':'type','operation':'equal','right':'stock'},{'left':column,'operation':'in_range','right':[start,start+14*86400-1]}],'range':[0,5000],'options':{'lang':'en'},'markets':['america'],'symbols':{'query':{'types':[]},'tickers':[]}}
+                      request=urllib.request.Request('https://scanner.tradingview.com/america/scan',data=json.dumps(body).encode(),headers={'Content-Type':'application/json','Accept':'application/json','User-Agent':'JungStockLab/1.0 (+https://github.com/jungstocklab/jungstocklab.github.io)'})
+                      with urllib.request.urlopen(request,timeout=10) as response: obj=json.load(response)
+                      rows=obj['data']
+                      if not any(us_company(r['d'][2]) for r in rows):continue
+                      for r in rows:
+                          k,name,country,epoch=r['d']
+                          if not us_company(country) or not k or not name or not epoch:continue
+                          day=str(datetime.datetime.fromtimestamp(epoch,datetime.timezone.utc).date())
+                          if day not in wanted:continue
+                          items=scanned.setdefault(day,{})
+                          items[k]=dict(symbol=k,name=name,when='')
+                  except Exception as e:print(column,type(e).__name__)
+              for day,items in scanned.items():
+                  existing=data['earnings'].get(day)
+                  if existing and existing.get('source')!='TradingView' and existing.get('rows') and not existing.get('partial'):continue
+                  data['earnings'][day]=dict(stamp=int(time.time()*1000),source='TradingView',rows=list(items.values()),partial=True)
+          scanned={}
+          startdate=now.astimezone(zoneinfo.ZoneInfo('Asia/Seoul')).date()
+          startdate-=datetime.timedelta(days=(startdate.weekday()+1)%7)
+          wanted=[str(startdate+datetime.timedelta(days=i)) for i in range(14)]
+          data['earnings']={k:v for k,v in old.get('earnings',{}).items() if k in wanted}
+          tradingview_earnings()
+
+          old['earnings']=data['earnings'].copy()
+          update_earnings()
           calendar_fallback()
           print('Calendar dates',len(data['earnings']),'Events',len(data['economy'].get('rows',[])))
           print('Loaded',len(data['closes']),'closes, feeds:',list(data['feeds']))
