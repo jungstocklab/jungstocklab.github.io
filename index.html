@@ -78,10 +78,7 @@ const empty=(title,path,desc)=>'<div class="empty"><b>'+title+'</b>'+desc+'<br>'
 const table=(heads,rows)=>'<div class="tablewrap"><table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 const chg=n=>'<span class="chg '+cls(n)+'">'+percent(n)+'</span>';
 const menu=[
-['시장',['live','종목별 시세','◉','/markets'],['home','종합 대시보드','⌂','/'],['kr','한국 시장','KR','/kr'],['us','글로벌 시장','US','/us'],['always','24시간 시장','24','/markets'],['crypto','암호화폐','₿','/crypto']],
-['분석',['industry','산업별 지도','▦','/maps'],['semi','반도체','▥','/semi'],['bio','바이오','✚','/bio'],['krmore','국내 자금 흐름','₩','/kr/more'],['usmore','해외 지표·자금','＄','/us/more']],
-['정보',['news','뉴스·시장 이슈','≡','/news'],['filings','공시·내부자·의원 거래','☷','/news/signals'],['calendar','경제·실적 일정','▤','/calendar'],['league','AI 모의투자','◎','/league']],
-['내 연구실',['watch','관심종목·메모','☆','/'],['calc','투자 계산기','∑','/kr'],['all','전체 메뉴·출처','⋯','/']]
+['시장',['live','종목별 시세','◉','/markets'],['home','종합 대시보드','⌂','/'],['kr','한국 시장','KR','/kr'],['us','글로벌 시장','US','/us'],['always','24시간 시장','24','/markets'],['crypto','암호화폐','₿','/crypto']]
 ];
 const menuItems=menu.flatMap(g=>g.slice(1));
 const kr=[
