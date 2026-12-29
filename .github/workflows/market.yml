@@ -98,6 +98,31 @@ jobs:
                       if len(cols)>=3: rows.append([' · '.join(cols[1:3]),'https://dart.fss.or.kr/dsaf001/main.do?rcpNo='+rcp,rcp[:4]+'-'+rcp[4:6]+'-'+rcp[6:8]+'T'+cols[0]+':00+09:00'])
                   record('kr',rows[:8])
               except Exception as e: print('dart',type(e).__name__)
+          def rss(url):
+              import email.utils
+              root=ET.fromstring(read(url))
+              rows=[]
+              for e in root.findall('.//{*}item')[:8]:
+                  url=e.findtext('{*}link') or e.findtext('{*}guid')
+                  name=e.findtext('{*}title')
+                  date=e.findtext('{*}pubDate') or e.findtext('{*}date')
+                  if not url or not name: continue
+                  try: date=email.utils.parsedate_to_datetime(date).isoformat()
+                  except Exception: pass
+                  rows.append([name.strip(),url.strip(),date])
+              return rows
+          if expired('kr'):
+              items=[]
+              for code in ['00126380','00164779','00164742']:
+                  time.sleep(0.5)
+                  try:
+                      for title,url,date in rss('https://dart.fss.or.kr/api/companyRSS.xml?crpCd='+code)[:3]:
+                          items.append([title,url,date])
+                  except Exception as e: print(code,type(e).__name__)
+              record('kr',sorted(items,key=lambda r:r[2] or '',reverse=True)[:8])
+          if expired('us'):
+              try: record('us',rss('https://www.sec.gov/Archives/edgar/xbrlrss.all.xml'))
+              except Exception as e: print('SEC XBRL',type(e).__name__)
           if 'fx' in old: data['fx']=old['fx']
           try:
               meta=json.loads(read('https://query1.finance.yahoo.com/v8/finance/chart/KRW%3DX?range=1d&interval=5m'))['chart']['result'][0]['meta']
@@ -105,6 +130,7 @@ jobs:
               if meta['symbol']=='KRW=X' and 100<r<10000 and meta['regularMarketTime']*1000>=old.get('fx',{}).get('stamp',0):
                   data['fx']=dict(rate=r,stamp=meta['regularMarketTime']*1000)
           except Exception as e: print('USD/KRW',type(e).__name__)
+          print('Loaded',len(data['closes']),'closes, feeds:',list(data['feeds']))
           if not data['closes'] and not data['feeds']: raise SystemExit('No data')
           with open('latest.json','w') as f: json.dump(data,f,ensure_ascii=False,allow_nan=False,separators=(',',':'))
           PY
