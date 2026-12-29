@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "정가네 주식연구소",
+  "short_name": "정가네 주식",
+  "lang": "ko",
+  "start_url": "./#live",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#142b37",
+  "theme_color": "#142b37",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
