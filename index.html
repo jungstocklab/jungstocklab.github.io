@@ -303,6 +303,23 @@ function paintReports(){
   box.innerHTML=rows.length?'<small>목록 기준 '+fmtKst(d.stamp)+' KST · 최신 공시는 원문 확인</small>'+rows.join(''):dailyBusy?'최근 공시 조회 중…':'목록을 불러오지 못했습니다. '+ext(filingsURL[m],'최신 공시 바로 보기')
  })
 }
+let lastApiRead=0;
+const newestEarning=x=>Math.max(0,...Object.values(x||{}).map(v=>Number(v?.stamp)||0));
+async function readMarketFile(signal){
+ const raw=await jsonData(branchData+'?minute='+Math.floor(Date.now()/60000),signal).catch(()=>null);
+ if(signal.aborted)throw Error('cancelled');
+ if((!raw||!newestEarning(raw.earnings)||Date.now()-newestEarning(raw.earnings)>7200000)&&Date.now()-lastApiRead>300000){
+  lastApiRead=Date.now();
+  try{
+   const response=await jsonData('https://api.github.com/repos/jungstocklab/jungstocklab.github.io/contents/latest.json?ref=market-data',signal);
+   const file=response.encoding==='base64'?JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(response.content),ch=>ch.charCodeAt(0)))):response;
+   if(file?.closes&&(!raw||newestEarning(file.earnings)>newestEarning(raw.earnings)))return file
+  }catch{}
+ }
+ if(!raw)return jsonData(branchData,signal);
+ return raw
+}
+
 function syncDaily(){
  const next=document.hidden?null:(page==='live'&&stopped?null:el('maRows')||el('domestic')||el('fxBar')||el('earningsRows')||document.querySelector('[data-filings]'));
  if(next===dailyNode)return;
@@ -315,9 +332,11 @@ async function loadDaily(){
  const limit=setTimeout(()=>c.abort(),12000);
  try{
   const requests=Array.from(document.querySelectorAll('[data-filings]'),box=>getReports(box,c.signal).catch(()=>{}));
-  const data=await jsonData(branchData+'?minute='+Math.floor(Date.now()/60000),c.signal).catch(e=>{if(c.signal.aborted)throw e;return jsonData(branchData,c.signal)});
+  const data=await readMarketFile(c.signal);
   if(c!==dailyCtrl)return;
-  economy=data.economy||{};earnings=data.earnings||{};earnFailed=!data.earnings||!Object.keys(data.earnings).length;
+  if((data.economy?.stamp||0)>=(economy.stamp||0))economy=data.economy||{};
+  if(newestEarning(data.earnings)>=newestEarning(earnings))earnings=data.earnings||{};
+  earnFailed=!newestEarning(earnings)||Date.now()-newestEarning(earnings)>86400000;
   let count=0;
   for(const a of assets){
    const x=data.closes?.[a.id];
