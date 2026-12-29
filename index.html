@@ -67,7 +67,7 @@ const cls=n=>n>0?'up':n<0?'down':'flat';
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const get=(k,v)=>{try{const x=localStorage.getItem(k);return x?JSON.parse(x):v}catch{return v}};
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const q=(name,value,change,kind)=>'<div class="quote"><div class="qname">'+name+'</div><div class="price">'+value+'</div><span class="chg '+cls(change)+'">'+percent(change)+'</span><div class="qkind">'+kind+'</div></div>';
+const q=(name,value,change,kind)=>'<div class="quote"><div class="qname">'+name+'</div><div class="price">'+value+'</div><span class="chg '+cls(change)+'">'+(change==null?'':percent(change))+'</span><div class="qkind">'+kind+'</div></div>';
 const panel=(title,body,aux='',foot='')=>'<section class="panel"><div class="panelhead"><h2>'+title+'</h2><span class="aux">'+aux+'</span></div>'+body+foot+'</section>';
 const body=x=>'<div class="panelbody">'+x+'</div>';
 const table=(heads,rows)=>'<div class="tablewrap"><table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
@@ -94,7 +94,7 @@ function setFilter(v){filter=v;page==='us'?paintUS():render()}function setSort(v
 const toolbar=(options)=>'<div class="filterrow">'+filters(options)+'<select aria-label="정렬" onchange="setSort(this.value)">'+['기본','상승률','하락률','가격'].map(x=>'<option '+(sort===x?'selected':'')+'>'+x+'</option>').join('')+'</select></div>';
 const marketFilters=[['전체','전체'],['KR','한국'],['US','해외'],['COIN','코인']];
 const heatGrid=(arr)=>'<div class="heat">'+arr.map(t=>'<div class="tile '+(t[1]>0?'pos':'neg')+'">'+esc(t[0])+'<b class="'+cls(t[1])+'">'+percent(t[1])+'</b><small>'+t[2]+'개 종목'+(t[3]?' · '+t[3]:'')+'</small></div>').join('')+'</div>';
-function calculators(){return heading('투자 계산기','입력값을 사용한 손익 · 환전 · 세금 시나리오')+'<div class="notice">세금 계산은 실제 신고액이 아닌 사용자가 입력한 가정에 따른 단순 시뮬레이션입니다. 실제 세율과 공제 적용 여부는 별도로 확인하세요.</div><div class="layout">'+panel('매매 손익 계산',body('<div class="formgrid"><label>매수가<input type="number" id="buy" value="800" min="0"></label><label>매도가<input type="number" id="sell" value="838" min="0"></label><label>수량<input type="number" id="qty" value="10" min="0"></label><label>편도 수수료 (%)<input type="number" id="fee" value="0.07" min="0" step=".01"></label></div><div class="calcresult" id="tradeOut"></div>'))+panel('외화 환전 차이',body('<div class="formgrid"><label>달러 금액<input type="number" id="usd" value="7000"></label><label>기준환율 (원)<input type="number" id="fx" value=""></label><label>환전 스프레드 (%)<input type="number" id="spread" value="1" step=".1"></label><label>환율 우대 (%)<input type="number" id="discount" value="99" min="0" max="100"></label></div><div class="calcresult" id="fxOut"></div>'))+panel('양도세 가정 계산',body('<div class="formgrid"><label>연간 실현 손익 (원)<input type="number" id="gain" value="5000000"></label><label>가정 공제액 (원)<input type="number" id="deduct" value="2500000"></label><label>가정 세율 (%)<input type="number" id="taxrate" value="22" step=".1"></label></div><div class="calcresult" id="taxOut"></div><p class="meta">공제액·세율 수정 가능. 실제 세금에 대한 확인이 아닙니다.</p>'))+panel('다른 세금·계좌 정보',body(['배당소득세·종합과세','미국 직접투자 vs 국내 ETF','연금저축·IRP·ISA 세액공제'].map(a=>'<a class="section-card" href="'+S+'/kr" target="_blank" rel="noopener"><b>'+a+'</b><small>원본 계산기 및 안내 ↗</small></a>').join('')))+'</div>'}
+function calculators(){return heading('투자 계산기','입력값을 사용한 손익 · 환전 · 세금 시나리오')+'<div class="notice">세금 계산은 실제 신고액이 아닌 사용자가 입력한 가정에 따른 단순 시뮬레이션입니다. 실제 세율과 공제 적용 여부는 별도로 확인하세요.</div><div class="layout">'+panel('매매 손익 계산',body('<div class="formgrid"><label>매수가<input type="number" id="buy" value="800" min="0"></label><label>매도가<input type="number" id="sell" value="838" min="0"></label><label>수량<input type="number" id="qty" value="10" min="0"></label><label>편도 수수료 (%)<input type="number" id="fee" value="0.07" min="0" step=".01"></label></div><div class="calcresult" id="tradeOut"></div>'))+panel('외화 환전 차이',body('<div class="formgrid"><label>달러 금액<input type="number" id="usd" value="7000"></label><label>기준환율 (원)<input type="number" id="fx" value=""></label><label>환전 스프레드 (%)<input type="number" id="spread" value="1" step=".1"></label><label>환율 우대 (%)<input type="number" id="discount" value="99" min="0" max="100"></label></div><div class="calcresult" id="fxOut"></div>'))+panel('양도세 가정 계산',body('<div class="formgrid"><label>연간 실현 손익 (원)<input type="number" id="gain" value="5000000"></label><label>가정 공제액 (원)<input type="number" id="deduct" value="2500000"></label><label>가정 세율 (%)<input type="number" id="taxrate" value="22" step=".1"></label></div><div class="calcresult" id="taxOut"></div><p class="meta">공제액·세율 수정 가능. 실제 세금에 대한 확인이 아닙니다.</p>'))+panel('다른 세금·계좌 정보',body(['배당소득세·종합과세','미국 직접투자 vs 국내 ETF','연금저축·IRP·ISA 세액공제'].map(a=>'<a class="section-card" href="https://mulmit.com/kr" target="_blank" rel="noopener"><b>'+a+'</b><small>원본 계산기 및 안내 ↗</small></a>').join('')))+'</div>'}
 const api='https://api.hyperliquid.xyz/info', intervalMs=60_000;
 const indexList=[{id:'KR200',name:'한국 200',market:'INDEX'},{id:'XYZ100',name:'미국 기술주 100',market:'INDEX'},{id:'SP500',name:'미국 대형주 500',market:'INDEX'}];
 const list=[...assets,...indexList], symbolMap={'005930':'SMSN','000660':'SKHX','005380':'HYUNDAI'};
@@ -174,7 +174,7 @@ const industryPanel=()=>panel('업종별 등락',body(slot('sectorData')),'수�
 const deskNote='<div class="source">Binance USDT 무기한선물 · 24시간 변동률 · 장외 참고용입니다. 주식 현물과 가격이 다를 수 있습니다.</div>';
 const cashTitle='현물 시세 · 거래소 지연 가능';
 function home(){
- return heading('시장 종합','한국 · 미국 · 24시간 시장')+tvMarket('주요 지수와 환율 · 미국 CFD 포함',marketSymbols,270)+boardBar()+fxPanel()+
+ return heading('시장 종합','한국 · 미국 · 24시간 시장')+slot('referenceCards')+tvMarket('주요 지수와 환율 · 미국 CFD 포함',marketSymbols,270)+boardBar()+fxPanel()+
  '<div class="layout"><div>'+watchPanel()+panel('한국 시장 · 24시간 선물',slot('krQuotes'),goButton('kr'),deskNote)+panel('해외 주요종목 · 24시간 선물',slot('usQuotes'),goButton('us'),deskNote)+'</div><div>'+panel('시장 흐름',body(slot('breadth')),'24시간 선물')+industryPanel()+latestNews()+'</div></div>'+calendarPanel()
 }
 function marketKR(){
@@ -187,10 +187,45 @@ function marketUS(){return globalView()+calendarPanel()+'<div class="layout"><di
 function always(){
  return heading('24시간 시장','주식 연동 계약과 원자재 · Binance 무기한선물')+boardBar()+slot('deskCards')+panel('참고계약 및 원자재',toolbar(['전체',...new Set(directRows.map(a=>a.sector))].map(x=>[x,x]))+slot('allQuotes'),'',deskNote)+panel('미결제약정 · 주요 선물',slot('oiRows'),'계약 수량 기준')+industryPanel()
 }
-function crypto(){
+function cryptoMarket(){
  return heading('암호화폐','Binance USDT 무기한선물 · 24시간 시세와 거래대금')+boardBar()+slot('deskCards')+panel('암호화폐 시세',toolbar([['전체','전체']])+slot('coins'),'USDT')+panel('펀딩비와 미결제약정',slot('oiRows'),'계약 수량 기준')+tvMarket('암호화폐 현물',coin.map(tvSymbol),405)
 }
 function watchPage(){return heading('관심종목과 메모','별표로 목록을 바꾸고 종목명을 눌러 메모를 편집하세요.')+boardBar()+fxPanel()+watchPanel()+tvMarket(cashTitle,assets.filter(a=>watch.includes(a.id)).map(a=>a.market==='KR'?{name:'KRX:'+a.id,displayName:a.name}:tvSymbol(a)).filter(Boolean),350)}
+// The dashboard uses derivatives only as a separately labelled 24-hour reference.
+let referenceCards=[];
+async function fetchReferenceCards(signal){
+ const list=[['KR200','한국 200'],['SP500','미국 대형주 500'],['XYZ100','미국 기술주 100']];
+ const values=await Promise.allSettled(list.map(async ([id,name])=>{
+  const coin='xyz:'+id;
+  const resp=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',cache:'no-store',signal,body:JSON.stringify({type:'l2Book',coin})});
+  if(!resp.ok)throw Error();
+  const book=await resp.json(),b=Number(book.levels?.[0]?.[0]?.px),a=Number(book.levels?.[1]?.[0]?.px);
+  if(book.coin!==coin||!(b>0&&a>=b&&Number.isFinite(a)&&Math.abs(Date.now()-book.time)<180000))throw Error();
+  return q(name+' · 계약',fmt((a+b)/2),null,'Hyperliquid · '+timeK(book.time)+' KST')
+ }));
+ if(signal.aborted)return;
+ referenceCards=values.flatMap(x=>x.status==='fulfilled'?[x.value]:[]);
+ paintReferenceCards()
+}
+function paintReferenceCards(){
+ if(!el('referenceCards'))return;
+ const cards=[...referenceCards];
+ if(fx)cards.push(q('USD/KRW',fmt(fx.rate),null,esc(fx.source)+' · '+fmtKst(fx.stamp)+(fxSource==='Yahoo Finance'?' · 보조':fxError?' · 이전':'') ));
+ el('referenceCards').innerHTML=cards.length?'<div class="quotes">'+cards.join('')+'</div>':''
+}
+async function getReports(box,signal){
+ const m=box.dataset.filings;
+ const url=m==='kr'?'https://dart.fss.or.kr/api/todayRSS.xml':'https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&count=20&output=atom';
+ const res=await fetch(url,{cache:'no-store',credentials:'omit',signal});
+ if(!res.ok)return;
+ const xml=new DOMParser().parseFromString(await res.text(),'application/xml');
+ const rows=[...xml.querySelectorAll('item,entry')].slice(0,8).map(e=>{
+   const l=e.querySelector('link');
+   return [e.querySelector('title')?.textContent,l?.getAttribute('href')||l?.textContent,e.querySelector('pubDate,updated')?.textContent]
+ }).filter(r=>r[0]&&r[1]);
+ if(rows.length&&!signal.aborted){feeds[m]={stamp:Date.now(),rows};paintReports()}
+}
+
 const branchData='https://raw.githubusercontent.com/jungstocklab/jungstocklab.github.io/market-data/latest.json';
 const desktopPages=['home','watch','kr','always','crypto'];
 const marketMode=()=>desktopPages.includes(page);
@@ -215,7 +250,7 @@ function paintReports(){
     rows.push('<div class="filing">'+ext(url.href,row[0])+(t?'<small>'+fmtKst(t)+' KST</small>':'')+'</div>')
    }catch{}
   }
-  box.innerHTML=rows.length?'<small>목록 변경 감지 '+fmtKst(d.stamp)+' KST · 최신 공시는 원문 확인</small>'+rows.join(''):dailyBusy?'최근 공시 조회 중…':'목록을 불러오지 못했습니다. '+ext(filingsURL[m],'최신 공시 바로 보기')
+  box.innerHTML=rows.length?'<small>목록 기준 '+fmtKst(d.stamp)+' KST · 최신 공시는 원문 확인</small>'+rows.join(''):dailyBusy?'최근 공시 조회 중…':'목록을 불러오지 못했습니다. '+ext(filingsURL[m],'최신 공시 바로 보기')
  })
 }
 function syncDaily(){
@@ -229,6 +264,7 @@ async function loadDaily(){
  const c=dailyCtrl=new AbortController();dailyBusy=true;clearTimeout(dailyTick);
  const limit=setTimeout(()=>c.abort(),12000);
  try{
+  const requests=Array.from(document.querySelectorAll('[data-filings]'),box=>getReports(box,c.signal).catch(()=>{}));
   const data=await jsonData(branchData,c.signal);
   if(c!==dailyCtrl)return;
   let count=0;
@@ -237,11 +273,13 @@ async function loadDaily(){
    if(!x||typeof x.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x.day)||!Array.isArray(x.cl)||!x.cl.length||!x.cl.every(n=>Number.isFinite(n)&&n>0)||x.day<(maStock[a.id]?.day||''))continue;
    maStock[a.id]=x;count++
   }
-  feeds=data.feeds||{};dailyFailed=!count;
+  for(const [m,feed] of Object.entries(data.feeds||{}))if(['us','kr'].includes(m)&&feed?.stamp>(feeds[m]?.stamp||0)&&Array.isArray(feed.rows))feeds[m]=feed;
+  dailyFailed=!count;
   if(fxValid(data.fx)&&data.fx.rate<10000&&data.fx.rate>100&&Date.now()-data.fx.stamp<4*maDay){
     secondaryFx={rate:data.fx.rate,stamp:data.fx.stamp,source:'Yahoo Finance'};useSecondaryFx()
   }
- }catch{if(c===dailyCtrl)dailyFailed=true}
+  paintMa();paintReports();await Promise.allSettled(requests)
+ }catch{if(c===dailyCtrl){dailyFailed=true;c.abort()}}
  finally{
   clearTimeout(limit);
   if(c===dailyCtrl){
@@ -292,6 +330,7 @@ async function loadDesk(){
  if(fxEligible())refreshFx();
  const limit=setTimeout(()=>ctrl.abort(),15000);
  const jobs=[];
+ if(page==='home'){referenceCards=[];paintReferenceCards();jobs.push(fetchReferenceCards(sig))}
  if(page==='kr'){
   jobs.push(loadDomestic(sig));drawKR();
  }
@@ -352,7 +391,7 @@ function paintDesk(){
   const sectors=[...new Set(rows.map(a=>a.sector))].map(s=>{const r=rows.filter(x=>x.sector===s);return [s,r.reduce((v,x)=>v+x.change,0)/r.length,r.length]}).sort((a,b)=>b[1]-a[1]);
   putHtml('sectorData',sectors.length?heatGrid(sectors):deskBusy?'조회 중…':'등락률 미수신')
  }
- paintFx();paintDetail()
+ paintFx();paintReferenceCards();paintDetail()
 }
 
 let tvChoice='주요 지표',frameKey='';
@@ -650,10 +689,10 @@ function fxLabel(){
 function fxStatus(){
  if(!fx)return fxPending?'조회 중 · USDT 임시 표시':'환율 수신 실패 · USDT 임시 표시';
  if(fxSource==='수동 입력')return '수동 입력 환율'+(fxError?' · 자동 수신 실패':'');
- if(fxSource==='Yahoo Finance')return (fxError?'실시간 수신 실패 · ':'')+'30분 간격 보조 환율 · 기준 시각 확인';
+ if(fxSource==='Yahoo Finance')return '30분 간격 보조 환율 · 기준 시각 확인';
  if(fxError)return '수신 실패 · 이전 환율';
  if(Date.now()-fx.stamp>180000)return '기준 시각 3분 경과';
- return fxPending?'갱신 중':'자동 조회 · 원본 시세 시간 미확인'
+ return fxPending?'갱신 중':fxSource==='네이버 증권'?'자동 조회':'자동 조회 · 원본 시세 시간 미확인'
 }
 function fxPanel(){
  if(!fxEligible())return '';
@@ -881,7 +920,7 @@ window.addEventListener('pagehide',()=>{fxAbort?.abort();fxAbort=null;fxPending=
 window.addEventListener('pageshow',syncView);
 setInterval(()=>{tickLive();tickUS()},250);
 el('side').addEventListener('click',e=>{if(e.target===el('side'))el('side').classList.remove('show')});
-const pages={live,home,kr:marketKR,us:marketUS,always,crypto,calendar:calendarPage,watch:watchPage,calc:calculators,news:home,filings:marketUS,industry:marketKR,all:home};
+const pages={live,home,kr:marketKR,us:marketUS,always,crypto:cryptoMarket,calendar:calendarPage,watch:watchPage,calc:calculators,news:home,filings:marketUS,industry:marketKR,all:home};
 function calc(){let n=id=>Number(document.getElementById(id).value)||0;let b=n('buy'),s=n('sell'),qty=n('qty'),fee=n('fee')/100,cost=b*qty*(1+fee),proceeds=s*qty*(1-fee),profit=proceeds-cost;document.getElementById('tradeOut').innerHTML='수수료 차감 순손익<br><b>'+fmt(profit,2)+'</b> · '+(cost?percent(profit/cost*100):'—');let fxfee=n('usd')*n('fx')*n('spread')/100*(1-Math.min(100,Math.max(0,n('discount')))/100);document.getElementById('fxOut').innerHTML='예상 환전 비용<br><b>'+fmt(fxfee,0)+'원</b>';let tax=Math.max(0,n('gain')-Math.max(0,n('deduct')))*Math.max(0,n('taxrate'))/100;document.getElementById('taxOut').innerHTML='가정 세액<br><b>'+fmt(tax,0)+'원</b>'}
 function render(){document.getElementById('nav').innerHTML=menu.map(g=>'<div class="navgroup">'+g[0]+'</div>'+g.slice(1).map(a=>'<button class="nav '+(page===a[0]?'active':'')+'" onclick="go(\''+a[0]+'\')"><span class="num">'+a[2]+'</span>'+a[1]+'</button>').join('')).join('');document.getElementById('page').innerHTML=pages[page]()+'<footer class="foot">정가네 주식연구소 · 시세는 제공처에 따라 지연될 수 있습니다. 투자 판단과 주문에는 거래소·증권사 최신 시세를 확인하세요.</footer>';syncView();if(page==='calc'){document.querySelectorAll('#page input[type=number]').forEach(x=>x.addEventListener('input',calc));calc()}}
 function go(id){if(!Object.hasOwn(pages,id))return;closeStock();if(page==='us'&&id==='us')manualUS();if(id==='live'&&page==='live'){document.getElementById('side').classList.remove('show');manualLive();return;}page=id;filter='전체';sort='기본';location.hash=id;document.getElementById('side').classList.remove('show');render();window.scrollTo(0,0)}
